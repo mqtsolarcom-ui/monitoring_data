@@ -1,0 +1,13 @@
+const fs = require('fs');const { chromium } = require('playwright');(async ()=>{const conf=fs.readFileSync('/home/jyhming40/.credentials/mypowermanager.conf','utf8');const username=(conf.match(/username=(.*)/i)||[])[1];const password=(conf.match(/password=(.*)/i)||[])[1];const browser=await chromium.launch({args:['--no-sandbox'], headless:true});const ctx=await browser.newContext({viewport:{width:1600,height:1200}});const page=await ctx.newPage();try{await page.goto('https://mypowermanager.net/02PVI/#/signin',{waitUntil:'networkidle'});await page.fill('input[name="username"]',username);await page.fill('input[name="password"]',password);await page.click('button[type=submit]');}catch(e){}await page.waitForTimeout(6000);await page.goto('https://mypowermanager.net/02PVI/#/station/list',{waitUntil:'networkidle'}).catch(()=>{});await page.waitForTimeout(2000);
+const q = '同昌';
+// try common search inputs
+const selectors = ['input[type=search]','input[placeholder*="搜尋"]','input[placeholder*="Search"]','input[aria-label*="search"]','input.q-search','input#search'];
+let found=false;
+for (const s of selectors){ try{ const el = page.locator(s).first(); if (await el.count()>0){ await el.fill(q); await page.keyboard.press('Enter'); await page.waitForTimeout(1500); found=true; break; } }catch(e){} }
+if (!found){ // try a general approach: use the global search box if present
+ try{ await page.evaluate((q)=>{const inputs=[...document.querySelectorAll('input')]; for(const i of inputs){ if ((i.placeholder||'').match(/搜尋|Search|搜尋站/)) { i.value=q; i.dispatchEvent(new Event('input',{bubbles:true})); } }}, q); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);}catch(e){}
+}
+// try to click first matching row
+const row = page.locator('tr:has-text("同昌")').first(); if (await row.count()>0){ try{ const link = row.locator('a').first(); if (await link.count()>0){ await link.click(); await page.waitForTimeout(2000); await page.screenshot({path:'monitoring/search_samechang_detail.png', fullPage:true}); } else { await row.click(); await page.waitForTimeout(2000); await page.screenshot({path:'monitoring/search_samechang_detail.png', fullPage:true}); } } catch(e){ await page.screenshot({path:'monitoring/search_samechang_detail_fallback.png', fullPage:true}); } } else { const t = page.locator('text=同昌').first(); if (await t.count()>0){ await t.click(); await page.waitForTimeout(2000); await page.screenshot({path:'monitoring/search_samechang_clicked.png', fullPage:true}); } else { await page.screenshot({path:'monitoring/search_samechang_notfound.png', fullPage:true}); }
+}
+console.log('search done');await browser.close();})();
